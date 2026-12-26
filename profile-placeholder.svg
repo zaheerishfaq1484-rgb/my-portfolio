@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 360">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#1a2038"/>
+      <stop offset="100%" stop-color="#0d1120"/>
+    </linearGradient>
+    <linearGradient id="fig" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#3B82F6"/>
+      <stop offset="50%" stop-color="#8B5CF6"/>
+      <stop offset="100%" stop-color="#22D3EE"/>
+    </linearGradient>
+  </defs>
+  <rect width="360" height="360" fill="url(#bg)"/>
+  <circle cx="180" cy="150" r="60" fill="url(#fig)" opacity="0.9"/>
+  <path d="M60 340 Q180 220 300 340 Z" fill="url(#fig)" opacity="0.9"/>
+  <text x="180" y="330" text-anchor="middle" font-family="Poppins, sans-serif" font-size="14" fill="#8891A7">Profile Photo</text>
+</svg>
