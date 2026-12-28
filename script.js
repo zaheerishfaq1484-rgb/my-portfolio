@@ -1,402 +1,296 @@
-/* ==========================================================================
-   ZAHEER ISHFAQ — PORTFOLIO SCRIPT
-   Sections:
-   1. Loader
-   2. Theme toggle (light/dark, persisted)
-   3. Mobile nav + active link highlighting
-   4. Smooth scroll progress bar
-   5. Typing effect (hero)
-   6. Scroll reveal animations (AOS-like, IntersectionObserver based)
-   7. Animated skill bars on scroll
-   8. Animated counters (about stats)
-   9. Project filtering
-   10. Contact form validation
-   11. Particle background canvas
-   12. Custom cursor (desktop only)
-   13. Button ripple effect
-   14. Back-to-top button
-   ========================================================================== */
+(() => {
+  'use strict';
 
-document.addEventListener('DOMContentLoaded', () => {
+  const $ = (sel, ctx = document) => ctx.querySelector(sel);
+  const $$ = (sel, ctx = document) => Array.from(ctx.querySelectorAll(sel));
+  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-  /* ---------------------------------------------------------
-     1. LOADER — hide once page is ready
-  --------------------------------------------------------- */
-  const loader = document.getElementById('loader');
+  /* ---------- Loader ---------- */
   window.addEventListener('load', () => {
-    setTimeout(() => {
-      loader.classList.add('hidden');
-    }, 600);
+    const loader = $('#loader');
+    setTimeout(() => loader && loader.classList.add('hidden'), 400);
   });
-  // Fallback in case 'load' fires very late
-  setTimeout(() => loader.classList.add('hidden'), 3000);
 
-  /* ---------------------------------------------------------
-     2. THEME TOGGLE
-  --------------------------------------------------------- */
-  const themeToggle = document.getElementById('themeToggle');
+  /* ---------- Footer year ---------- */
+  const yearEl = $('#year');
+  if (yearEl) yearEl.textContent = new Date().getFullYear();
+
+  /* ---------- Theme toggle ---------- */
   const root = document.documentElement;
-  const savedTheme = localStorage.getItem('portfolio-theme');
+  const savedTheme = localStorage.getItem('theme');
+  if (savedTheme) root.setAttribute('data-theme', savedTheme);
 
-  if (savedTheme) {
-    root.setAttribute('data-theme', savedTheme);
-  } else {
-    // Default to dark theme regardless of system preference (design requirement)
-    root.setAttribute('data-theme', 'dark');
-  }
-
-  themeToggle.addEventListener('click', () => {
-    const current = root.getAttribute('data-theme');
-    const next = current === 'dark' ? 'light' : 'dark';
+  $('#themeToggle')?.addEventListener('click', () => {
+    const next = root.getAttribute('data-theme') === 'light' ? 'dark' : 'light';
     root.setAttribute('data-theme', next);
-    localStorage.setItem('portfolio-theme', next);
+    localStorage.setItem('theme', next);
   });
 
-  /* ---------------------------------------------------------
-     3. MOBILE NAV + ACTIVE LINK HIGHLIGHTING
-  --------------------------------------------------------- */
-  const navbar = document.getElementById('navbar');
-  const navToggle = document.getElementById('navToggle');
-  const navLinks = document.getElementById('navLinks');
-  const navLinkItems = document.querySelectorAll('.nav-link');
-  const sections = document.querySelectorAll('main section[id]');
-
-  navToggle.addEventListener('click', () => {
-    const isOpen = navLinks.classList.toggle('open');
-    navToggle.classList.toggle('active');
-    navToggle.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+  /* ---------- Mobile nav ---------- */
+  const navToggle = $('#navToggle');
+  const navLinks = $('#navLinks');
+  navToggle?.addEventListener('click', () => {
+    const open = navLinks.classList.toggle('open');
+    navToggle.classList.toggle('active', open);
+    navToggle.setAttribute('aria-expanded', String(open));
   });
+  $$('.nav-link').forEach(link => link.addEventListener('click', () => {
+    navLinks.classList.remove('open');
+    navToggle?.classList.remove('active');
+    navToggle?.setAttribute('aria-expanded', 'false');
+  }));
 
-  // Close mobile menu after clicking a link
-  navLinkItems.forEach(link => {
-    link.addEventListener('click', () => {
-      navLinks.classList.remove('open');
-      navToggle.classList.remove('active');
-      navToggle.setAttribute('aria-expanded', 'false');
-    });
-  });
+  /* ---------- Navbar scrolled state, scroll progress, back-to-top ---------- */
+  const navbar = $('#navbar');
+  const progress = $('#scrollProgress');
+  const backToTop = $('#backToTop');
 
-  // Navbar background on scroll + active link via IntersectionObserver
-  const navObserver = new IntersectionObserver((entries) => {
-    entries.forEach(entry => {
-      if (entry.isIntersecting) {
-        const id = entry.target.getAttribute('id');
-        navLinkItems.forEach(link => {
-          link.classList.toggle('active-link', link.dataset.section === id);
-        });
-      }
-    });
-  }, { rootMargin: '-40% 0px -50% 0px', threshold: 0 });
-
-  sections.forEach(section => navObserver.observe(section));
-
-  /* ---------------------------------------------------------
-     4. SCROLL PROGRESS BAR + NAVBAR STYLE ON SCROLL
-  --------------------------------------------------------- */
-  const scrollProgress = document.getElementById('scrollProgress');
-  const backToTop = document.getElementById('backToTop');
-
-  function onScroll() {
-    const scrollTop = window.scrollY;
-    const docHeight = document.documentElement.scrollHeight - window.innerHeight;
-    const progress = docHeight > 0 ? (scrollTop / docHeight) * 100 : 0;
-    scrollProgress.style.width = progress + '%';
-    scrollProgress.setAttribute('aria-valuenow', Math.round(progress));
-
-    navbar.classList.toggle('scrolled', scrollTop > 20);
-    backToTop.classList.toggle('visible', scrollTop > 400);
-  }
+  const onScroll = () => {
+    const y = window.scrollY;
+    const max = document.documentElement.scrollHeight - window.innerHeight;
+    navbar?.classList.toggle('scrolled', y > 20);
+    if (progress) {
+      const pct = max > 0 ? (y / max) * 100 : 0;
+      progress.style.width = pct + '%';
+      progress.setAttribute('aria-valuenow', Math.round(pct));
+    }
+    backToTop?.classList.toggle('visible', y > 400);
+  };
   window.addEventListener('scroll', onScroll, { passive: true });
   onScroll();
 
-  backToTop.addEventListener('click', () => {
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+  backToTop?.addEventListener('click', () => {
+    window.scrollTo({ top: 0, behavior: reduceMotion ? 'auto' : 'smooth' });
   });
 
-  /* ---------------------------------------------------------
-     5. TYPING EFFECT — HERO ROLES
-  --------------------------------------------------------- */
-  const typingTextEl = document.getElementById('typingText');
-  const roles = ['Software Engineer', 'Python Developer', 'Web Developer', 'Problem Solver'];
-  let roleIndex = 0;
-  let charIndex = 0;
-  let isDeleting = false;
+  /* ---------- Active nav link by section ---------- */
+  const sectionObserver = new IntersectionObserver(entries => {
+    entries.forEach(entry => {
+      if (!entry.isIntersecting) return;
+      const id = entry.target.id;
+      $$('.nav-link').forEach(l => {
+        const active = l.dataset.section === id;
+        l.classList.toggle('active-link', active);
+      });
+    });
+  }, { rootMargin: '-45% 0px -50% 0px' });
+  $$('main section[id]').forEach(sec => sectionObserver.observe(sec));
 
-  function typeLoop() {
-    const currentRole = roles[roleIndex];
+  /* ---------- Reveal on scroll ---------- */
+  const countUp = el => {
+    const target = Number(el.dataset.count) || 0;
+    if (reduceMotion) { el.textContent = target; return; }
+    const duration = 1200;
+    const start = performance.now();
+    const step = now => {
+      const t = Math.min((now - start) / duration, 1);
+      el.textContent = Math.floor(target * (1 - Math.pow(1 - t, 3)));
+      if (t < 1) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  };
 
-    if (!isDeleting) {
-      typingTextEl.textContent = currentRole.substring(0, charIndex + 1);
-      charIndex++;
-      if (charIndex === currentRole.length) {
-        isDeleting = true;
-        setTimeout(typeLoop, 1400);
-        return;
-      }
-    } else {
-      typingTextEl.textContent = currentRole.substring(0, charIndex - 1);
-      charIndex--;
-      if (charIndex === 0) {
-        isDeleting = false;
-        roleIndex = (roleIndex + 1) % roles.length;
-      }
-    }
+  const fillSkill = bar => {
+    bar.style.width = (Number(bar.dataset.level) || 0) + '%';
+  };
 
-    const speed = isDeleting ? 45 : 90;
-    setTimeout(typeLoop, speed);
-  }
-  typeLoop();
+  const revealObserver = new IntersectionObserver((entries, obs) => {
+    entries.forEach(entry => {
+      if (!entry.isIntersecting) return;
+      const el = entry.target;
+      el.classList.add('is-visible');
 
-  /* ---------------------------------------------------------
-     6. SCROLL REVEAL ANIMATIONS (fade / slide / zoom)
-  --------------------------------------------------------- */
-  const revealEls = document.querySelectorAll('[data-reveal]');
-  const revealObserver = new IntersectionObserver((entries) => {
-    entries.forEach((entry, i) => {
-      if (entry.isIntersecting) {
-        // small stagger for elements revealed together
-        setTimeout(() => entry.target.classList.add('revealed'), i * 60);
-        revealObserver.unobserve(entry.target);
-      }
+      el.querySelectorAll('.stat-number[data-count]').forEach(countUp);
+      el.querySelectorAll('.skill-bar-fill[data-level]').forEach(fillSkill);
+      if (el.classList.contains('skill-bar-fill')) fillSkill(el);
+      if (el.classList.contains('stat-number')) countUp(el);
+
+      obs.unobserve(el);
     });
   }, { threshold: 0.15 });
 
-  revealEls.forEach(el => revealObserver.observe(el));
+  $$('[data-reveal], .skill-category, .stat-item').forEach(el => revealObserver.observe(el));
 
-  /* ---------------------------------------------------------
-     7. ANIMATED SKILL BARS ON SCROLL
-  --------------------------------------------------------- */
-  const skillBars = document.querySelectorAll('.skill-bar-fill');
-  const skillObserver = new IntersectionObserver((entries) => {
-    entries.forEach(entry => {
-      if (entry.isIntersecting) {
-        const level = entry.target.getAttribute('data-level');
-        entry.target.style.width = level + '%';
-        skillObserver.unobserve(entry.target);
-      }
-    });
-  }, { threshold: 0.4 });
-
-  skillBars.forEach(bar => skillObserver.observe(bar));
-
-  /* ---------------------------------------------------------
-     8. ANIMATED COUNTERS
-  --------------------------------------------------------- */
-  const counters = document.querySelectorAll('.stat-number');
-  const counterObserver = new IntersectionObserver((entries) => {
-    entries.forEach(entry => {
-      if (entry.isIntersecting) {
-        animateCounter(entry.target);
-        counterObserver.unobserve(entry.target);
-      }
-    });
-  }, { threshold: 0.5 });
-
-  function animateCounter(el) {
-    const target = parseInt(el.dataset.count, 10);
-    let current = 0;
-    const duration = 1200;
-    const startTime = performance.now();
-
-    function step(timestamp) {
-      const progress = Math.min((timestamp - startTime) / duration, 1);
-      current = Math.floor(progress * target);
-      el.textContent = current + (progress === 1 ? '+' : '');
-      if (progress < 1) requestAnimationFrame(step);
-    }
-    requestAnimationFrame(step);
-  }
-  counters.forEach(c => counterObserver.observe(c));
-
-  /* ---------------------------------------------------------
-     9. PROJECT FILTERING
-  --------------------------------------------------------- */
-  const filterBtns = document.querySelectorAll('.filter-btn');
-  const projectCards = document.querySelectorAll('.project-card');
-
-  filterBtns.forEach(btn => {
-    btn.addEventListener('click', () => {
-      filterBtns.forEach(b => {
-        b.classList.remove('active');
-        b.setAttribute('aria-selected', 'false');
-      });
-      btn.classList.add('active');
-      btn.setAttribute('aria-selected', 'true');
-
-      const filter = btn.dataset.filter;
-      projectCards.forEach(card => {
-        const categories = card.dataset.category.split(' ');
-        const show = filter === 'all' || categories.includes(filter);
-        card.classList.toggle('hidden-project', !show);
-      });
-    });
+  // Skill bars and stat counters live inside revealed containers, so also catch them directly.
+  $$('.skill-bar-fill[data-level], .stat-number[data-count]').forEach(el => {
+    const parent = el.closest('[data-reveal], .skill-category, .stat-item') || el;
+    if (!parent.matches('[data-reveal], .skill-category, .stat-item')) return;
+    revealObserver.observe(parent);
   });
 
-  /* ---------------------------------------------------------
-     10. CONTACT FORM VALIDATION
-  --------------------------------------------------------- */
-  const contactForm = document.getElementById('contactForm');
-  const formSuccess = document.getElementById('formSuccess');
+  /* ---------- Typing effect in hero ---------- */
+  const typingEl = $('#typingText');
+  if (typingEl && !reduceMotion) {
+    const words = ['Python apps', 'web applications', 'clean software', 'AI tools'];
+    let w = 0, c = 0, deleting = false;
+    const tick = () => {
+      const word = words[w];
+      typingEl.textContent = deleting ? word.slice(0, --c) : word.slice(0, ++c);
+      let delay = deleting ? 50 : 100;
+      if (!deleting && c === word.length) { delay = 1600; deleting = true; }
+      else if (deleting && c === 0) { deleting = false; w = (w + 1) % words.length; delay = 300; }
+      setTimeout(tick, delay);
+    };
+    tick();
+  } else if (typingEl) {
+    typingEl.textContent = 'Python apps';
+  }
 
-  const fields = {
-    name: { el: document.getElementById('name'), error: document.getElementById('nameError') },
-    email: { el: document.getElementById('email'), error: document.getElementById('emailError') },
-    subject: { el: document.getElementById('subject'), error: document.getElementById('subjectError') },
-    message: { el: document.getElementById('message'), error: document.getElementById('messageError') },
+  /* ---------- Project filter ---------- */
+  const filterBtns = $$('.filter-btn');
+  const projectCards = $$('.project-card');
+  filterBtns.forEach(btn => btn.addEventListener('click', () => {
+    const f = btn.dataset.filter;
+    filterBtns.forEach(b => {
+      const on = b === btn;
+      b.classList.toggle('active', on);
+      b.setAttribute('aria-selected', String(on));
+    });
+    projectCards.forEach(card => {
+      const cats = card.dataset.category.split(' ');
+      card.style.display = (f === 'all' || cats.includes(f)) ? '' : 'none';
+    });
+  }));
+
+  /* ---------- Ripple effect ---------- */
+  $$('.ripple').forEach(btn => btn.addEventListener('click', e => {
+    const r = btn.getBoundingClientRect();
+    const span = document.createElement('span');
+    span.className = 'ripple-wave';
+    const size = Math.max(r.width, r.height);
+    span.style.width = span.style.height = size + 'px';
+    span.style.left = (e.clientX - r.left - size / 2) + 'px';
+    span.style.top = (e.clientY - r.top - size / 2) + 'px';
+    btn.appendChild(span);
+    span.addEventListener('animationend', () => span.remove());
+  }));
+
+  /* ---------- Custom cursor (fine pointers only) ---------- */
+  if (window.matchMedia('(pointer: fine)').matches && !reduceMotion) {
+    const dot = $('#cursorDot');
+    const ring = $('#cursorRing');
+    let mx = 0, my = 0, rx = 0, ry = 0;
+    window.addEventListener('mousemove', e => {
+      mx = e.clientX; my = e.clientY;
+      if (dot) dot.style.transform = `translate(${mx}px, ${my}px)`;
+    });
+    const loop = () => {
+      rx += (mx - rx) * 0.2;
+      ry += (my - ry) * 0.2;
+      if (ring) ring.style.transform = `translate(${rx}px, ${ry}px)`;
+      requestAnimationFrame(loop);
+    };
+    loop();
+    $$('[data-cursor="hover"]').forEach(el => {
+      el.addEventListener('mouseenter', () => document.body.classList.add('cursor-hover'));
+      el.addEventListener('mouseleave', () => document.body.classList.remove('cursor-hover'));
+    });
+  } else {
+    $('#cursorDot')?.remove();
+    $('#cursorRing')?.remove();
+  }
+
+  /* ---------- Particle background ---------- */
+  const canvas = $('#particleCanvas');
+  if (canvas && !reduceMotion) {
+    const ctx = canvas.getContext('2d');
+    let particles = [];
+    const resize = () => {
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+      const count = Math.min(70, Math.floor(window.innerWidth / 22));
+      particles = Array.from({ length: count }, () => ({
+        x: Math.random() * canvas.width,
+        y: Math.random() * canvas.height,
+        vx: (Math.random() - 0.5) * 0.4,
+        vy: (Math.random() - 0.5) * 0.4,
+        r: Math.random() * 1.6 + 0.5
+      }));
+    };
+    resize();
+    window.addEventListener('resize', resize);
+
+    const color = () => getComputedStyle(root).getPropertyValue('--particle-color').trim() || 'rgba(120,160,255,0.6)';
+
+    const draw = () => {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.fillStyle = color();
+      particles.forEach(p => {
+        p.x += p.vx; p.y += p.vy;
+        if (p.x < 0 || p.x > canvas.width) p.vx *= -1;
+        if (p.y < 0 || p.y > canvas.height) p.vy *= -1;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+        ctx.fill();
+      });
+      requestAnimationFrame(draw);
+    };
+    draw();
+  } else if (canvas) {
+    canvas.remove();
+  }
+
+  /* ---------- Contact form (FormSubmit AJAX) ---------- */
+  const form = $('#contactForm');
+  const formSuccess = $('#formSuccess');
+  const emailRe = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+  const setError = (id, msg) => {
+    const el = $('#' + id);
+    if (el) el.textContent = msg;
   };
 
-  function validateField(key) {
-    const { el, error } = fields[key];
-    const value = el.value.trim();
-    let message = '';
+  if (form) {
+    const fields = {
+      name: $('#name'),
+      email: $('#email'),
+      subject: $('#subject'),
+      message: $('#message')
+    };
 
-    if (!value) {
-      message = 'This field is required.';
-    } else if (key === 'email') {
-      const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-      if (!emailPattern.test(value)) message = 'Please enter a valid email address.';
-    } else if (key === 'message' && value.length < 10) {
-      message = 'Message should be at least 10 characters.';
-    }
+    // Keep Reply-To pointing at the sender so replies from Gmail go to them.
+    fields.email.addEventListener('input', () => {
+      $('#replyTo').value = fields.email.value.trim();
+    });
 
-    error.textContent = message;
-    el.closest('.form-group').classList.toggle('invalid', !!message);
-    return !message;
-  }
+    form.addEventListener('submit', async e => {
+      e.preventDefault();
+      formSuccess.textContent = '';
+      ['nameError', 'emailError', 'subjectError', 'messageError'].forEach(id => setError(id, ''));
 
-  Object.keys(fields).forEach(key => {
-    fields[key].el.addEventListener('blur', () => validateField(key));
-    fields[key].el.addEventListener('input', () => {
-      if (fields[key].el.closest('.form-group').classList.contains('invalid')) {
-        validateField(key);
+      let valid = true;
+      if (!fields.name.value.trim()) { setError('nameError', 'Please enter your name.'); valid = false; }
+      if (!emailRe.test(fields.email.value.trim())) { setError('emailError', 'Please enter a valid email.'); valid = false; }
+      if (!fields.subject.value.trim()) { setError('subjectError', 'Please enter a subject.'); valid = false; }
+      if (fields.message.value.trim().length < 10) { setError('messageError', 'Message should be at least 10 characters.'); valid = false; }
+      if (!valid) return;
+
+      const btn = form.querySelector('button[type="submit"]');
+      const originalText = btn.textContent;
+      btn.disabled = true;
+      btn.textContent = 'Sending...';
+
+      try {
+        const res = await fetch(form.action, {
+          method: 'POST',
+          body: new FormData(form),
+          headers: { Accept: 'application/json' }
+        });
+        const data = await res.json().catch(() => ({}));
+
+        if (res.ok && data.success !== false) {
+          formSuccess.textContent = 'Thanks! Your message has been sent.';
+          form.reset();
+          $('#replyTo').value = '';
+        } else {
+          formSuccess.textContent = 'Something went wrong. Please email me directly at zaheerishfaq1484@gmail.com.';
+        }
+      } catch (err) {
+        formSuccess.textContent = 'Network error. Please try again or email me directly.';
+      } finally {
+        btn.disabled = false;
+        btn.textContent = originalText;
       }
     });
-  });
-
-  contactForm.addEventListener('submit', (e) => {
-    e.preventDefault();
-    const results = Object.keys(fields).map(validateField);
-    const allValid = results.every(Boolean);
-
-    if (allValid) {
-      formSuccess.textContent = "Thanks for reaching out! I'll get back to you soon.";
-      contactForm.reset();
-      Object.values(fields).forEach(f => f.el.closest('.form-group').classList.remove('invalid'));
-      setTimeout(() => { formSuccess.textContent = ''; }, 6000);
-    } else {
-      formSuccess.textContent = '';
-    }
-  });
-
-  /* ---------------------------------------------------------
-     11. PARTICLE BACKGROUND (vanilla canvas)
-  --------------------------------------------------------- */
-  const canvas = document.getElementById('particleCanvas');
-  const ctx = canvas.getContext('2d');
-  let particles = [];
-  const colors = ['#3b82f6', '#8b5cf6', '#22d3ee'];
-  const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-
-  function resizeCanvas() {
-    canvas.width = window.innerWidth;
-    canvas.height = window.innerHeight;
   }
-
-  function createParticles() {
-    const count = window.innerWidth < 720 ? 35 : 70;
-    particles = Array.from({ length: count }, () => ({
-      x: Math.random() * canvas.width,
-      y: Math.random() * canvas.height,
-      r: Math.random() * 1.8 + 0.6,
-      dx: (Math.random() - 0.5) * 0.3,
-      dy: (Math.random() - 0.5) * 0.3,
-      color: colors[Math.floor(Math.random() * colors.length)],
-      alpha: Math.random() * 0.5 + 0.2,
-    }));
-  }
-
-  function animateParticles() {
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
-    particles.forEach(p => {
-      p.x += p.dx;
-      p.y += p.dy;
-
-      if (p.x < 0 || p.x > canvas.width) p.dx *= -1;
-      if (p.y < 0 || p.y > canvas.height) p.dy *= -1;
-
-      ctx.beginPath();
-      ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
-      ctx.fillStyle = p.color;
-      ctx.globalAlpha = p.alpha;
-      ctx.fill();
-    });
-    ctx.globalAlpha = 1;
-    requestAnimationFrame(animateParticles);
-  }
-
-  if (!prefersReducedMotion) {
-    resizeCanvas();
-    createParticles();
-    animateParticles();
-    window.addEventListener('resize', () => {
-      resizeCanvas();
-      createParticles();
-    });
-  }
-
-  /* ---------------------------------------------------------
-     12. CUSTOM CURSOR (desktop only — CSS also gates via hover/pointer)
-  --------------------------------------------------------- */
-  const cursorDot = document.getElementById('cursorDot');
-  const cursorRing = document.getElementById('cursorRing');
-  const isDesktop = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
-
-  if (isDesktop) {
-    let ringX = 0, ringY = 0, mouseX = 0, mouseY = 0;
-
-    window.addEventListener('mousemove', (e) => {
-      mouseX = e.clientX;
-      mouseY = e.clientY;
-      cursorDot.style.left = mouseX + 'px';
-      cursorDot.style.top = mouseY + 'px';
-    });
-
-    function animateRing() {
-      ringX += (mouseX - ringX) * 0.18;
-      ringY += (mouseY - ringY) * 0.18;
-      cursorRing.style.left = ringX + 'px';
-      cursorRing.style.top = ringY + 'px';
-      requestAnimationFrame(animateRing);
-    }
-    animateRing();
-
-    document.querySelectorAll('[data-cursor="hover"]').forEach(el => {
-      el.addEventListener('mouseenter', () => cursorRing.classList.add('hovering'));
-      el.addEventListener('mouseleave', () => cursorRing.classList.remove('hovering'));
-    });
-  }
-
-  /* ---------------------------------------------------------
-     13. BUTTON RIPPLE EFFECT
-  --------------------------------------------------------- */
-  document.querySelectorAll('.ripple').forEach(btn => {
-    btn.addEventListener('click', function (e) {
-      const rect = btn.getBoundingClientRect();
-      const circle = document.createElement('span');
-      const size = Math.max(rect.width, rect.height);
-      circle.className = 'ripple-circle';
-      circle.style.width = circle.style.height = size + 'px';
-      circle.style.left = (e.clientX - rect.left - size / 2) + 'px';
-      circle.style.top = (e.clientY - rect.top - size / 2) + 'px';
-      btn.appendChild(circle);
-      setTimeout(() => circle.remove(), 650);
-    });
-  });
-
-  /* ---------------------------------------------------------
-     14. FOOTER YEAR
-  --------------------------------------------------------- */
-  const yearEl = document.getElementById('year');
-  if (yearEl) yearEl.textContent = new Date().getFullYear();
-
-});
+})();
